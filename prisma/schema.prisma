@@ -1,0 +1,829 @@
+// Prisma Schema for Church Finance Intelligence Platform
+// Primary Source of Truth: PostgreSQL
+// Decimal precision for monetary integrity (Decimal(19, 2))
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  OWNER                // Single Owner - Pemuda GMIM Finance Administrator
+  SUPER_ADMIN          // Legacy compatibility (to be removed after Phase 2 auth cleanup)
+  SYSTEM_ADMIN         // Legacy compatibility
+  TREASURER            // Legacy compatibility
+  DEPUTY_TREASURER     // Legacy compatibility
+  AUDITOR              // Legacy compatibility
+  PASTOR               // Legacy compatibility
+  RECORDER             // Legacy compatibility
+  MEMBER               // Portal Anggota (limited transparency access)
+}
+
+enum TelegramDraftStatus {
+  PENDING_OWNER
+  NEEDS_INFO
+  NEEDS_CORRECTION
+  CONFIRMED
+  REJECTED
+  CANCELLED
+}
+
+enum SavingsMutationType {
+  DEPOSIT
+  WITHDRAWAL
+  CORRECTION
+}
+
+enum OfferingHandoverStatus {
+  BELUM_DISERAHKAN
+  DISERAHKAN
+  TERVERIFIKASI
+}
+
+enum ObligationStatus {
+  BELUM_LUNAS
+  SEBAGIAN
+  LUNAS
+  DIBEBASKAN
+}
+
+enum AccountCategory {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum NormalBalance {
+  DEBIT
+  CREDIT
+}
+
+enum FundType {
+  UNRESTRICTED          // Dana Bebas / Operasional Umum
+  RESTRICTED_TEMPORARY  // Dana Terikat Sementara (Pembangunan, Diakonia, Misi)
+  RESTRICTED_PERMANENT  // Dana Terikat Permanen (Dana Abadi / Cadangan)
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+  SAVINGS_DEPOSIT
+  SAVINGS_WITHDRAWAL
+  DEBT_REPAYMENT
+  RECEIVABLE_DISBURSE
+  RECEIVABLE_COLLECT
+}
+
+enum ApprovalStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  AUTO_APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum BatchStatus {
+  DRAFT
+  POSTED
+  PENDING_APPROVAL
+  REVERSED
+}
+
+model SystemConfig {
+  configKey   String   @id @map("config_key")
+  category    String
+  paramName   String   @map("param_name")
+  paramValue  String   @map("param_value")
+  dataType    String   @map("data_type") // NUMBER, STRING, BOOLEAN, JSON
+  description String?
+  updatedBy   String   @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("system_configs")
+}
+
+model User {
+  id             String    @id @default(uuid())
+  username       String    @unique
+  email          String?   @unique
+  passwordHash   String    @map("password_hash")
+  fullName       String    @map("full_name")
+  role           Role      @default(MEMBER)
+  department     String?   @default("UMUM")
+  phoneNumber    String?   @map("phone_number")
+  telegramUserId String?   @unique @map("telegram_user_id")
+  isActive           Boolean   @default(true) @map("is_active")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  failedAttempts     Int       @default(0) @map("failed_attempts")
+  lockedUntil    DateTime? @map("locked_until")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  sessions       Session[]
+  auditLogs      AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  sessionToken String   @unique @map("session_token")
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuditLog {
+  id              String   @id @default(uuid())
+  timestamp       DateTime @default(now())
+  actorUserId     String?  @map("actor_user_id")
+  actorTelegramId String?  @map("actor_telegram_id")
+  actionType      String   @map("action_type")
+  targetTable     String   @map("target_table")
+  targetId        String?  @map("target_id")
+  previousState   Json?    @map("previous_state")
+  newState        Json?    @map("new_state")
+  executionStatus String   @map("execution_status") // SUCCESS, FAILED, BLOCKED
+  clientIp        String?  @map("client_ip")
+  correlationId   String?  @map("correlation_id")
+
+  actor           User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([timestamp])
+  @@index([actorUserId])
+  @@index([actionType])
+  @@map("audit_logs")
+}
+
+model Account {
+  code            String          @id @map("code") // 1101, 1102, 2101, etc.
+  name            String
+  category        AccountCategory
+  subCategory     String?         @map("sub_category")
+  normalBalance   NormalBalance   @map("normal_balance")
+  initialBalance  Decimal         @default(0) @map("initial_balance") @db.Decimal(19, 2)
+  currentBalance  Decimal         @default(0) @map("current_balance") @db.Decimal(19, 2)
+  isActive        Boolean         @default(true) @map("is_active")
+  description     String?
+
+  cashBankAccounts CashBankAccount[]
+  categories       Category[]
+  debitTransactions  Transaction[] @relation("DebitAccount")
+  creditTransactions Transaction[] @relation("CreditAccount")
+
+  @@map("accounts")
+}
+
+model CashBankAccount {
+  id             String   @id @map("id") // CB-CASH-01, CB-BANK-BCA, etc.
+  accountCode    String   @map("account_code")
+  bankName       String   @map("bank_name")
+  accountNumber  String?  @map("account_number")
+  accountHolder  String?  @map("account_holder")
+  openingBalance Decimal  @default(0) @map("opening_balance") @db.Decimal(19, 2)
+  currentBalance Decimal  @default(0) @map("current_balance") @db.Decimal(19, 2)
+  lastReconDate  DateTime? @map("last_recon_date")
+  isActive       Boolean  @default(true) @map("is_active")
+
+  account        Account  @relation(fields: [accountCode], references: [code])
+  transactions   Transaction[]
+
+  @@map("cash_bank_accounts")
+}
+
+model Fund {
+  id             String   @id @map("id") // FND-GEN, FND-BLD, FND-DIA, FND-OPS, FND-ACT, FND-MBR
+  name           String
+  type           FundType @default(UNRESTRICTED)
+  openingBalance Decimal  @default(0) @map("opening_balance") @db.Decimal(19, 2)
+  currentBalance Decimal  @default(0) @map("current_balance") @db.Decimal(19, 2)
+  targetAmount   Decimal? @map("target_amount") @db.Decimal(19, 2)
+  description    String?
+  isActive       Boolean  @default(true) @map("is_active")
+
+  transactions   Transaction[]
+  budgets        Budget[]
+
+  @@map("funds")
+}
+
+model Category {
+  id               String   @id @map("id") // CAT-001, etc.
+  name             String
+  type             String   // INCOME, EXPENSE, TRANSFER
+  parentCategoryId String?  @map("parent_category_id")
+  accountCode      String   @map("account_code")
+  description      String?
+  isActive         Boolean  @default(true) @map("is_active")
+
+  account          Account  @relation(fields: [accountCode], references: [code])
+  budgets          Budget[]
+
+  @@map("categories")
+}
+
+model TransactionBatch {
+  id             String      @id @map("id") // BTCH-xxx
+  batchDate      DateTime    @map("batch_date")
+  batchType      String      @map("batch_type") // SINGLE, REVERSAL, BATCH
+  description    String
+  totalDebit     Decimal     @map("total_debit") @db.Decimal(19, 2)
+  totalCredit    Decimal     @map("total_credit") @db.Decimal(19, 2)
+  isBalanced     Boolean     @default(true) @map("is_balanced")
+  receiptUrl     String?     @map("receipt_url")
+  idempotencyKey String      @unique @map("idempotency_key")
+  createdBy      String      @map("created_by")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  status         BatchStatus @default(POSTED)
+
+  transactions   Transaction[]
+
+  @@map("transaction_batches")
+}
+
+model Transaction {
+  id               String          @id @map("id") // TX-xxx
+  batchId          String          @map("batch_id")
+  lineNumber       Int             @default(1) @map("line_number")
+  txDate           DateTime        @map("tx_date")
+  txType           TransactionType @map("tx_type")
+  debitAccountCode String          @map("debit_account_code")
+  creditAccountCode String         @map("credit_account_code")
+  cashBankId       String?         @map("cash_bank_id")
+  fundId           String          @map("fund_id")
+  amount           Decimal         @db.Decimal(19, 2)
+  memberId         String?         @map("member_id")
+  description      String
+  receiptUrl       String?         @map("receipt_url")
+  approvalStatus   ApprovalStatus  @default(AUTO_APPROVED) @map("approval_status")
+  createdBy        String          @map("created_by")
+  approvedBy       String?         @map("approved_by")
+  isReversed       Boolean         @default(false) @map("is_reversed")
+  reversalTxId     String?         @map("reversal_tx_id")
+  reversalReason   String?         @map("reversal_reason")
+  department       String?         @default("UMUM")
+  referenceNumber  String?         @map("reference_number")
+  createdAt        DateTime        @default(now()) @map("created_at")
+
+  batch            TransactionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  debitAccount     Account          @relation("DebitAccount", fields: [debitAccountCode], references: [code])
+  creditAccount    Account          @relation("CreditAccount", fields: [creditAccountCode], references: [code])
+  cashBankAccount  CashBankAccount? @relation(fields: [cashBankId], references: [id])
+  fund             Fund             @relation(fields: [fundId], references: [id])
+
+  @@index([txDate])
+  @@index([txDate, txType, isReversed])
+  @@index([fundId])
+  @@index([cashBankId])
+  @@index([memberId, txDate])
+  @@index([approvalStatus])
+  @@map("transactions")
+}
+
+model Budget {
+  id             String   @id @map("id")
+  period         String   // YYYY-MM or YYYY
+  categoryId     String   @map("category_id")
+  fundId         String   @map("fund_id")
+  plannedAmount  Decimal  @map("planned_amount") @db.Decimal(19, 2)
+  approvedAmount Decimal  @map("approved_amount") @db.Decimal(19, 2)
+  status         String   @default("APPROVED") // DRAFT, PROPOSED, APPROVED, CLOSED
+  notes          String?
+  createdBy      String   @map("created_by")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  category       Category @relation(fields: [categoryId], references: [id])
+  fund           Fund     @relation(fields: [fundId], references: [id])
+
+  @@index([period])
+  @@map("budgets")
+}
+
+model FundraisingActivity {
+  id              String   @id @default(cuid())
+  name            String
+  category        String   @default("LAINNYA")
+  period          String
+  responsibleName String?  @map("responsible_name")
+  targetAmount    Decimal  @map("target_amount") @db.Decimal(19, 2)
+  capitalAmount   Decimal  @default(0) @map("capital_amount") @db.Decimal(19, 2)
+  expenseAmount   Decimal  @default(0) @map("expense_amount") @db.Decimal(19, 2)
+  actualRevenue   Decimal  @default(0) @map("actual_revenue") @db.Decimal(19, 2)
+  status          String   @default("AKTIF") // AKTIF, SELESAI, DIBATALKAN
+  dueDate         DateTime @map("due_date")
+  description     String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  items           FundraisingItem[]
+  expenses        FundraisingExpense[]
+  receivables     FundraisingItemReceivable[]
+
+  @@index([period])
+  @@index([status])
+  @@map("fundraising_activities")
+}
+
+model FundraisingItem {
+  id           String   @id @default(cuid())
+  activityId   String   @map("activity_id")
+  productName  String   @map("product_name")
+  quantity     Int
+  soldQuantity Int      @default(0) @map("sold_quantity")
+  unitPrice    Decimal  @map("unit_price") @db.Decimal(19, 2)
+  totalAmount  Decimal  @map("total_amount") @db.Decimal(19, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  activity     FundraisingActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([activityId])
+  @@map("fundraising_items")
+}
+
+model FundraisingExpense {
+  id          String   @id @default(cuid())
+  activityId  String   @map("activity_id")
+  description String
+  amount      Decimal  @db.Decimal(19, 2)
+  expenseDate DateTime @map("expense_date")
+  receiptUrl  String?  @map("receipt_url")
+  txId        String?  @map("tx_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  activity    FundraisingActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([activityId])
+  @@map("fundraising_expenses")
+}
+
+model FundraisingItemReceivable {
+  id              String   @id @default(cuid())
+  activityId      String   @map("activity_id")
+  buyerName       String   @map("buyer_name")
+  phoneNumber     String?  @map("phone_number")
+  productName     String   @map("product_name")
+  quantity        Int
+  unitPrice       Decimal  @map("unit_price") @db.Decimal(19, 2)
+  totalAmount     Decimal  @map("total_amount") @db.Decimal(19, 2)
+  paidAmount      Decimal  @default(0) @map("paid_amount") @db.Decimal(19, 2)
+  remainingAmount Decimal  @map("remaining_amount") @db.Decimal(19, 2)
+  dueDate         DateTime @map("due_date")
+  status          String   @default("BELUM_BAYAR") // BELUM_BAYAR, CICILAN, LUNAS, JATUH_TEMPO, SENGKETA, DIBATALKAN
+  notes           String?
+  isPublicVisible Boolean  @default(true) @map("is_public_visible")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  activity        FundraisingActivity  @relation(fields: [activityId], references: [id])
+  payments        FundraisingPayment[]
+
+  @@index([activityId])
+  @@index([status])
+  @@index([dueDate])
+  @@map("fundraising_item_receivables")
+}
+
+model FundraisingPayment {
+  id           String   @id @default(cuid())
+  receivableId String   @map("receivable_id")
+  amount       Decimal  @db.Decimal(19, 2)
+  paymentDate  DateTime @map("payment_date")
+  cashBankId   String   @map("cash_bank_id")
+  txId         String?  @map("tx_id")
+  receiptUrl   String?  @map("receipt_url")
+  notes        String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  receivable   FundraisingItemReceivable @relation(fields: [receivableId], references: [id], onDelete: Cascade)
+
+  @@index([receivableId])
+  @@map("fundraising_payments")
+}
+
+model InternalOwnerDebt {
+  id              String   @id @default(cuid())
+  borrowerName    String   @map("borrower_name")
+  amount          Decimal  @db.Decimal(19, 2)
+  repaidAmount    Decimal  @default(0) @map("repaid_amount") @db.Decimal(19, 2)
+  remainingAmount Decimal  @map("remaining_amount") @db.Decimal(19, 2)
+  loanDate        DateTime @map("loan_date")
+  dueDate         DateTime @map("due_date")
+  purpose         String
+  cashBankId      String   @map("cash_bank_id")
+  status          String   @default("BELUM_LUNAS") // BELUM_LUNAS, CICILAN, LUNAS
+  isConfidential  Boolean  @default(true) @map("is_confidential")
+  createdBy       String   @map("created_by")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  repayments      InternalOwnerDebtRepayment[]
+
+  @@index([status])
+  @@map("internal_owner_debts")
+}
+
+model InternalOwnerDebtRepayment {
+  id            String   @id @default(cuid())
+  debtId        String   @map("debt_id")
+  amount        Decimal  @db.Decimal(19, 2)
+  repaymentDate DateTime @map("repayment_date")
+  notes         String?
+  createdBy     String   @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  debt          InternalOwnerDebt @relation(fields: [debtId], references: [id], onDelete: Cascade)
+
+  @@index([debtId])
+  @@map("internal_owner_debt_repayments")
+}
+
+model OrganizationPayable {
+  id              String   @id @default(cuid())
+  creditorName    String   @map("creditor_name")
+  category        String   @default("LAINNYA") // PERLENGKAPAN, KONSUMSI, TRANSPORTASI, IBADAH, LAINNYA
+  reason          String
+  totalAmount     Decimal  @map("total_amount") @db.Decimal(19, 2)
+  paidAmount      Decimal  @default(0) @map("paid_amount") @db.Decimal(19, 2)
+  remainingAmount Decimal  @map("remaining_amount") @db.Decimal(19, 2)
+  debtDate        DateTime @map("debt_date")
+  dueDate         DateTime @map("due_date")
+  receiptUrl      String?  @map("receipt_url")
+  status          String   @default("BELUM_LUNAS")
+  isPublicVisible Boolean  @default(false) @map("is_public_visible")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  installments    OrganizationPayableInstallment[]
+
+  @@index([status])
+  @@index([dueDate])
+  @@map("organization_payables")
+}
+
+model OrganizationPayableInstallment {
+  id          String   @id @default(cuid())
+  payableId   String   @map("payable_id")
+  amount      Decimal  @db.Decimal(19, 2)
+  paymentDate DateTime @map("payment_date")
+  cashBankId  String?  @map("cash_bank_id")
+  txId        String?  @map("tx_id")
+  receiptUrl  String?  @map("receipt_url")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  payable     OrganizationPayable @relation(fields: [payableId], references: [id], onDelete: Cascade)
+
+  @@index([payableId])
+  @@map("organization_payable_installments")
+}
+
+model DataChangeHistory {
+  id          String   @id @default(cuid())
+  targetTable String   @map("target_table")
+  targetId    String   @map("target_id")
+  changeType  String   @map("change_type") // EDIT, REVERSAL, SOFT_DELETE
+  beforeJson  String   @map("before_json")
+  afterJson   String   @map("after_json")
+  reason      String
+  actorUserId String   @map("actor_user_id")
+  changedAt   DateTime @default(now()) @map("changed_at")
+
+  @@index([targetTable, targetId])
+  @@index([changedAt])
+  @@map("data_change_history")
+}
+
+// ============================================================================
+// PEMUDA GMIM MEMBERS, SAVINGS & DUES
+// ============================================================================
+
+model Member {
+  id            String   @id @default(cuid())
+  memberCode    String   @unique @map("member_code")
+  fullName      String   @map("full_name")
+  phoneNumber   String   @unique @map("phone_number")
+  accessPinHash String?  @map("access_pin_hash")
+  joinedAt      DateTime @default(now()) @map("joined_at")
+  isActive      Boolean  @default(true) @map("is_active")
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  savingsAccount MemberSavings?
+  obligations    MemberObligation[]
+  duesPayments   DuesPayment[]
+
+  @@index([isActive])
+  @@map("members")
+}
+
+model MemberSavings {
+  id        String   @id @default(cuid())
+  memberId  String   @unique @map("member_id")
+  balance   Decimal  @default(0) @db.Decimal(19, 2)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  member       Member                     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  transactions MemberSavingsTransaction[]
+
+  @@map("member_savings_accounts")
+}
+
+model MemberSavingsTransaction {
+  id             String              @id @default(cuid())
+  savingsId      String              @map("savings_id")
+  mutationType   SavingsMutationType @map("mutation_type")
+  amount         Decimal             @db.Decimal(19, 2)
+  runningBalance Decimal             @map("running_balance") @db.Decimal(19, 2)
+  txDate         DateTime            @map("tx_date")
+  cashBankId     String?             @map("cash_bank_id")
+  txId           String?             @map("tx_id")
+  receiptUrl     String?             @map("receipt_url")
+  description    String
+  createdBy      String              @map("created_by")
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  savings        MemberSavings @relation(fields: [savingsId], references: [id], onDelete: Cascade)
+
+  @@index([savingsId, txDate])
+  @@map("member_savings_transactions")
+}
+
+model MemberDues {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  nominalAmount Decimal   @map("nominal_amount") @db.Decimal(19, 2)
+  period        String
+  startDate     DateTime  @map("start_date")
+  dueDate       DateTime? @map("due_date")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  obligations   MemberObligation[]
+
+  @@index([period])
+  @@index([isActive])
+  @@map("dues_programs")
+}
+
+model MemberObligation {
+  id             String           @id @default(cuid())
+  memberId       String           @map("member_id")
+  duesId         String?          @map("dues_id")
+  title          String
+  period         String           @default("2026")
+  targetAmount   Decimal          @map("target_amount") @db.Decimal(19, 2)
+  paidAmount     Decimal          @default(0) @map("paid_amount") @db.Decimal(19, 2)
+  waiverAmount   Decimal          @default(0) @map("waiver_amount") @db.Decimal(19, 2)
+  dueDate        DateTime?        @map("due_date")
+  status         ObligationStatus @default(BELUM_LUNAS)
+  notes          String?
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  member         Member        @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  duesProgram    MemberDues?   @relation(fields: [duesId], references: [id], onDelete: SetNull)
+  payments       DuesPayment[]
+
+  @@index([memberId, status])
+  @@index([period])
+  @@map("member_obligations")
+}
+
+model DuesPayment {
+  id           String   @id @default(cuid())
+  obligationId String   @map("obligation_id")
+  memberId     String   @map("member_id")
+  amount       Decimal  @db.Decimal(19, 2)
+  paymentDate  DateTime @map("payment_date")
+  cashBankId   String?  @map("cash_bank_id")
+  txId         String?  @map("tx_id")
+  receiptUrl   String?  @map("receipt_url")
+  notes        String?
+  createdBy    String   @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  obligation   MemberObligation @relation(fields: [obligationId], references: [id], onDelete: Cascade)
+  member       Member           @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([obligationId])
+  @@index([memberId, paymentDate])
+  @@map("dues_payments")
+}
+
+// ============================================================================
+// SEPARATED WORSHIP OFFERINGS (NOT PART OF YOUTH CASH BALANCE)
+// ============================================================================
+
+model WorshipOffering {
+  id             String                 @id @default(cuid())
+  serviceDate    DateTime               @map("service_date")
+  serviceName    String                 @map("service_name")
+  location       String
+  amount         Decimal                @db.Decimal(19, 2)
+  recordedBy     String                 @map("recorded_by")
+  recipient      String?
+  handoverStatus OfferingHandoverStatus @default(BELUM_DISERAHKAN) @map("handover_status")
+  receiptUrl     String?                @map("receipt_url")
+  notes          String?
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @updatedAt @map("updated_at")
+
+  @@index([serviceDate])
+  @@index([handoverStatus])
+  @@map("worship_offerings")
+}
+
+// ============================================================================
+// FINANCIAL PLANNING & SCENARIOS (HEMAT / NORMAL / MAKSIMAL)
+// ============================================================================
+
+model FinancialPlan {
+  id                String   @id @default(cuid())
+  name              String
+  purpose           String
+  activityDate      DateTime? @map("activity_date")
+  location          String?
+  responsibleName   String?  @map("responsible_name")
+  participantCount  Int      @default(0) @map("participant_count")
+  scenario          String   @default("NORMAL") // HEMAT, NORMAL, MAKSIMAL
+  estimatedCost     Decimal  @map("estimated_cost") @db.Decimal(19, 2)
+  availableFunds    Decimal  @default(0) @map("available_funds") @db.Decimal(19, 2)
+  allocatedFunds    Decimal  @default(0) @map("allocated_funds") @db.Decimal(19, 2)
+  targetDues        Decimal  @default(0) @map("target_dues") @db.Decimal(19, 2)
+  targetFundraising Decimal  @default(0) @map("target_fundraising") @db.Decimal(19, 2)
+  breakdownJson     Json?    @map("breakdown_json")
+  aiNotes           String?  @map("ai_notes")
+  status            String   @default("DRAFT") // DRAFT, APPROVED, COMPLETED
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([scenario])
+  @@map("financial_plans")
+}
+
+// ============================================================================
+// TELEGRAM AI (ANYONE_DRAFT + IDEMPOTENCY)
+// ============================================================================
+
+model TelegramUpdate {
+  id          String   @id @default(cuid())
+  updateId    BigInt   @unique @map("update_id")
+  senderId    String?  @map("sender_id")
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("telegram_updates")
+}
+
+model TelegramDraft {
+  id               String              @id @default(cuid())
+  updateId         BigInt?             @map("update_id")
+  senderTelegramId String              @map("sender_telegram_id")
+  senderName       String              @map("sender_name")
+  isOwnerSender    Boolean             @default(false) @map("is_owner_sender")
+  txType           String              @default("EXPENSE") @map("tx_type")
+  txDate           DateTime?           @map("tx_date")
+  amount           Decimal?            @db.Decimal(19, 2)
+  categoryId       String?             @map("category_id")
+  categoryName     String?             @map("category_name")
+  cashBankId       String?             @map("cash_bank_id")
+  fundId           String              @default("FND-GEN") @map("fund_id")
+  programId        String?             @map("program_id")
+  description      String
+  receiptUrl       String?             @map("receipt_url")
+  ocrRawText       String?             @map("ocr_raw_text")
+  ocrPayloadJson   Json?               @map("ocr_payload_json")
+  aiConfidence     Decimal?            @map("ai_confidence") @db.Decimal(5, 2)
+  missingFields    Json?               @map("missing_fields")
+  duplicateWarning String?             @map("duplicate_warning")
+  status           TelegramDraftStatus @default(PENDING_OWNER)
+  postedTxId       String?             @map("posted_tx_id")
+  ownerNotes       String?             @map("owner_notes")
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([senderTelegramId])
+  @@index([createdAt])
+  @@map("telegram_drafts")
+}
+
+// ============================================================================
+// NOTIFICATIONS, SCHEDULER, INTEGRATIONS & BACKUPS
+// ============================================================================
+
+model Notification {
+  id          String   @id @default(cuid())
+  title       String
+  message     String
+  severity    String   @default("LOW") // LOW, MEDIUM, HIGH
+  category    String   @default("SYSTEM") // TRANSACTION, APPROVAL, REMINDER, SYSTEM
+  isRead      Boolean  @default(false) @map("is_read")
+  relatedTxId String?  @map("related_tx_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([isRead, createdAt])
+  @@map("notifications")
+}
+
+model ScheduleConfig {
+  key                  String    @id @map("job_key")
+  title                String
+  timezone             String    @default("Asia/Makassar")
+  dayOfWeek            String    @map("day_of_week")
+  timeWita             String    @map("time_wita")
+  isEnabled            Boolean   @default(true) @map("is_enabled")
+  maxFollowUpReminders Int       @default(2) @map("max_follow_up_reminders")
+  lastRunAt            DateTime? @map("last_run_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  @@map("schedule_configs")
+}
+
+model ReminderLog {
+  id           String    @id @default(cuid())
+  jobKey       String    @map("job_key")
+  message      String
+  sentCount    Int       @default(1) @map("sent_count")
+  maxReminders Int       @default(2) @map("max_reminders")
+  isResolved   Boolean   @default(false) @map("is_resolved")
+  resolvedAt   DateTime? @map("resolved_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@index([jobKey, isResolved])
+  @@map("reminder_logs")
+}
+
+model GoogleSyncLog {
+  id           String   @id @default(cuid())
+  targetType   String   @map("target_type")
+  targetId     String   @map("target_id")
+  sheetTab     String   @map("sheet_tab")
+  status       String   // SYNCED, RETRYING, FAILED
+  attempts     Int      @default(1)
+  errorMessage String?  @map("error_message")
+  syncedAt     DateTime @default(now()) @map("synced_at")
+
+  @@index([targetType, targetId])
+  @@index([status])
+  @@map("google_sync_logs")
+}
+
+model DriveArchive {
+  id          String   @id @default(cuid())
+  fileName    String   @map("file_name")
+  folderName  String   @map("folder_name")
+  mimeType    String   @map("mime_type")
+  sha256      String
+  sizeBytes   Int      @map("size_bytes")
+  driveFileId String   @map("drive_file_id")
+  storageMode String   @map("storage_mode")
+  archivedAt  DateTime @default(now()) @map("archived_at")
+
+  @@index([folderName])
+  @@map("drive_archives")
+}
+
+model BackupLog {
+  id                String    @id @default(cuid())
+  backupType        String    @map("backup_type") // HARIAN, MINGGUAN_SABTU, MANUAL
+  fileName          String    @map("file_name")
+  sha256            String
+  sizeBytes         Int       @map("size_bytes")
+  recordCountsJson  Json?     @map("record_counts_json")
+  integrityVerified Boolean   @default(false) @map("integrity_verified")
+  restoreTestedAt   DateTime? @map("restore_tested_at")
+  restoreTestPassed Boolean?  @map("restore_test_passed")
+  driveFileId       String?   @map("drive_file_id")
+  retentionDays     Int       @default(90) @map("retention_days")
+  status            String    @default("CREATED") // CREATED, VERIFIED, FAILED
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("backup_logs")
+}
+
+model ClosedPeriod {
+  periodYm String   @id @map("period_ym")
+  closedBy String   @map("closed_by")
+  closedAt DateTime @default(now()) @map("closed_at")
+
+  @@map("closed_periods")
+}
