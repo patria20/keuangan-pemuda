@@ -232,6 +232,7 @@ export const YOUTH_NAVIGATION: NavGroup[] = [
       { id: "y-telegram", title: "Telegram AI", href: "/otomasi/telegram", isAvailable: true },
       { id: "y-sheets", title: "Google Sheets", href: "/otomasi/jadwal", isAvailable: true },
       { id: "y-backup", title: "Backup & Arsip", href: "/sistem/backup-restore", isAvailable: true },
+      { id: "y-health", title: "Kesehatan Sistem", href: "/sistem/kesehatan", isAvailable: true },
       { id: "y-settings", title: "Pengaturan", href: "/sistem/pengaturan-gereja", isAvailable: true },
     ],
   },

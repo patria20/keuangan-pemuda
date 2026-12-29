@@ -219,9 +219,13 @@ describe("Phase 2 — Single-Owner Security, ANYONE_DRAFT Telegram & Prisma Repo
         },
       };
 
+      const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (webhookSecret) headers["x-telegram-bot-api-secret-token"] = webhookSecret;
+
       const req1 = new NextRequest("http://localhost:3000/api/telegram/webhook", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload),
       });
       const res1 = await telegramWebhookPost(req1);
@@ -231,7 +235,7 @@ describe("Phase 2 — Single-Owner Security, ANYONE_DRAFT Telegram & Prisma Repo
 
       const req2 = new NextRequest("http://localhost:3000/api/telegram/webhook", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload),
       });
       const res2 = await telegramWebhookPost(req2);

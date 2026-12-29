@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
+import { MobileBottomNav } from "./MobileBottomNav";
 import { useApp } from "@/components/providers/AppProviders";
 import { Lock } from "lucide-react";
 
@@ -52,11 +53,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             </div>
           )}
 
-          <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto">
+          <main className="flex-1 p-4 sm:p-6 md:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
             {children}
           </main>
         </div>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav onOpenMenu={() => setIsMobileOpen(true)} />
     </div>
   );
 };

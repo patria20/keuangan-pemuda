@@ -4,6 +4,7 @@
  */
 
 import { AccountCategory, NormalBalance } from "@prisma/client";
+import { CHURCH_BRAND } from "@/config/brand";
 
 export interface ChartAccount {
   code: string;
@@ -25,11 +26,16 @@ export interface TransactionCategoryItem {
 
 export interface ChurchSettings {
   churchName: string;
+  regionName: string;
   legalEntityNumber: string;
   address: string;
+  pastorName: string;
+  secretaryName: string;
+  youthChairName: string;
+  youthTreasurerName: string;
   fiscalYear: number;
   currency: "IDR";
-  timezone: "Asia/Jakarta";
+  timezone: "Asia/Makassar" | "Asia/Jakarta";
   tier1AutoMax: number;
   tier2TreasurerMax: number;
   largeTxAlertThreshold: number;
@@ -118,18 +124,23 @@ globalMaster.__cfCategoriesStore = categoriesStore;
 
 if (!globalMaster.__cfChurchSettings) {
   globalMaster.__cfChurchSettings = {
-    churchName: "Gereja Jemaat Kristus Nusantara",
-    legalEntityNumber: "AHU-0018923.AH.01.07.TAHUN 2019",
-    address: "Jl. Raya Kebon Jeruk No. 88, Jakarta Barat",
+    churchName: CHURCH_BRAND.officialName,
+    regionName: CHURCH_BRAND.regionName,
+    legalEntityNumber: "",
+    address: CHURCH_BRAND.defaults.address,
+    pastorName: CHURCH_BRAND.defaults.pastorName,
+    secretaryName: CHURCH_BRAND.defaults.secretaryName,
+    youthChairName: CHURCH_BRAND.defaults.youthChairName,
+    youthTreasurerName: CHURCH_BRAND.defaults.youthTreasurerName,
     fiscalYear: 2026,
     currency: "IDR",
-    timezone: "Asia/Jakarta",
+    timezone: "Asia/Makassar",
     tier1AutoMax: 500000,
     tier2TreasurerMax: 5000000,
     largeTxAlertThreshold: 10000000,
     closedPeriods: ["2025-12", "2026-01", "2026-02", "2026-03"],
     accountingPolicyNotes:
-      "Mengacu pada prinsip pelaporan entitas berorientasi nonlaba Indonesia (ISAK 35) dengan pemisahan ketat Dana Bebas, Dana Terikat Sementara, Dana Terikat Permanen, serta pencatatan Tabungan Anggota sebagai Liabilitas Kustodian (2101). Evaluasi audit eksternal tetap diperlukan untuk opini kepatuhan formal.",
+      "Pencatatan keuangan Komisi Pelayanan Pemuda Jemaat GMIM Bukit Hermon Kinaleosan dengan pemisahan Dana Umum, Dana Terikat, Tabungan Anggota (Liabilitas 2101), serta Persembahan Ibadah terpisah. Zona waktu resmi: Asia/Makassar (WITA).",
   };
 }
 

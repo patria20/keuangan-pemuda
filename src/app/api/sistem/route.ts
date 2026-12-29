@@ -99,7 +99,12 @@ export async function POST(req: NextRequest) {
       const session = authorizeApiRequest(req, Permission.MANAGE_SYSTEM);
       const updated = MasterDataService.updateSettings({
         churchName: body.churchName,
+        regionName: body.regionName,
         address: body.address,
+        pastorName: body.pastorName,
+        secretaryName: body.secretaryName,
+        youthChairName: body.youthChairName,
+        youthTreasurerName: body.youthTreasurerName,
         fiscalYear: body.fiscalYear ? Number(body.fiscalYear) : undefined,
         tier1AutoMax: body.tier1AutoMax ? Number(body.tier1AutoMax) : undefined,
         tier2TreasurerMax: body.tier2TreasurerMax ? Number(body.tier2TreasurerMax) : undefined,

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { formatTanggalWITA } from "@/lib/formatters";
+import { CHURCH_BRAND } from "@/config/brand";
 
 interface OfficialReportHeaderProps {
   title?: string;
@@ -22,8 +23,8 @@ interface OfficialReportHeaderProps {
 export const OfficialReportHeader: React.FC<OfficialReportHeaderProps> = ({
   title = "LAPORAN KEUANGAN RESMI PEMUDA GMIM",
   periodLabel,
-  congregationName = "JEMAAT GMIM",
-  regionName = "WILAYAH",
+  congregationName = CHURCH_BRAND.officialNameUpper,
+  regionName = CHURCH_BRAND.regionName,
   documentNumber,
   printedAt = new Date(),
 }) => {
@@ -33,7 +34,7 @@ export const OfficialReportHeader: React.FC<OfficialReportHeaderProps> = ({
         {/* Kiri: Logo Resmi GMIM */}
         <div className="flex-shrink-0 w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center">
           <img
-            src="/images/logo-gmim.jpg"
+            src={CHURCH_BRAND.logos.gmim}
             alt="Logo Resmi GMIM"
             className="w-full h-full object-contain"
           />
@@ -42,20 +43,20 @@ export const OfficialReportHeader: React.FC<OfficialReportHeaderProps> = ({
         {/* Tengah: Kop Surat Kelembagaan */}
         <div className="flex-1 text-center space-y-0.5 min-w-0">
           <p className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-[#43236B]">
-            Gereja Masehi Injili di Minahasa
+            {CHURCH_BRAND.synodName}
           </p>
           <p className="text-[10px] sm:text-[11px] font-semibold tracking-wide uppercase text-[#52485C]">
             {regionName} • {congregationName}
           </p>
           <h2 className="text-xs sm:text-sm font-extrabold tracking-wide uppercase text-[#241B2D] pt-0.5">
-            Komisi Pelayanan Pemuda Jemaat
+            {CHURCH_BRAND.ministryName}
           </h2>
           <p className="text-xs sm:text-sm font-bold text-[#43236B] uppercase tracking-tight pt-1">
             {title}
           </p>
           <p className="text-[10px] sm:text-[11px] text-[#746B7D]">
             {periodLabel ? `Periode: ${periodLabel} • ` : ""}
-            Dicetak: {formatTanggalWITA(printedAt)} (WITA) • Mata Uang: Rupiah (IDR)
+            Dicetak: {formatTanggalWITA(printedAt)} ({CHURCH_BRAND.timezoneLabel}) • Mata Uang: Rupiah ({CHURCH_BRAND.currency})
             {documentNumber ? ` • No. Dok: ${documentNumber}` : ""}
           </p>
         </div>
@@ -63,7 +64,7 @@ export const OfficialReportHeader: React.FC<OfficialReportHeaderProps> = ({
         {/* Kanan: Logo Resmi Pemuda GMIM */}
         <div className="flex-shrink-0 w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center">
           <img
-            src="/images/logo-pemuda-gmim.png"
+            src={CHURCH_BRAND.logos.pemudaGmim}
             alt="Logo Resmi Pemuda GMIM"
             className="w-full h-full object-contain"
           />

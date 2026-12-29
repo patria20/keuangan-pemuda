@@ -164,6 +164,12 @@ export class TransactionService {
    * Never invoked after _clearStore() in tests.
    */
   static ensureDemoLedgerSeeded(): void {
+    // P0 Zero-Data Hardening: NEVER auto-seed demo financial data in runtime.
+    // Demo data is only permitted when explicitly opted in with ALLOW_DEMO_SEED=true.
+    if (process.env.ALLOW_DEMO_SEED !== "true") {
+      globalTx.__cfTxSeeded = true;
+      return;
+    }
     if (globalTx.__cfTxSeeded) return;
     globalTx.__cfTxSeeded = true;
     if (store.size > 0) return;

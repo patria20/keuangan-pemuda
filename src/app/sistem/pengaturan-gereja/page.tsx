@@ -86,11 +86,35 @@ export default function PengaturanGerejaPage() {
               <form onSubmit={handleSave} className="space-y-4 text-xs">
                 <div>
                   <label className="block font-semibold mb-1">Nama Organisasi Gereja</label>
-                  <input type="text" value={settings.churchName} onChange={(e) => setSettings({ ...settings, churchName: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
+                  <input type="text" value={settings.churchName || ""} onChange={(e) => setSettings({ ...settings, churchName: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Wilayah GMIM</label>
+                  <input type="text" value={settings.regionName || ""} onChange={(e) => setSettings({ ...settings, regionName: e.target.value })} placeholder="Contoh: WILAYAH BITUNG 8/VIII" className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">Alamat Resmi</label>
-                  <input type="text" value={settings.address} onChange={(e) => setSettings({ ...settings, address: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
+                  <input type="text" value={settings.address || ""} onChange={(e) => setSettings({ ...settings, address: e.target.value })} placeholder="Masukkan alamat lengkap jemaat" className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Nama Pendeta / Ketua BPMJ</label>
+                    <input type="text" value={settings.pastorName || ""} onChange={(e) => setSettings({ ...settings, pastorName: e.target.value })} placeholder="Opsional" className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Nama Sekretaris Jemaat</label>
+                    <input type="text" value={settings.secretaryName || ""} onChange={(e) => setSettings({ ...settings, secretaryName: e.target.value })} placeholder="Opsional" className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Ketua Pemuda</label>
+                    <input type="text" value={settings.youthChairName || ""} onChange={(e) => setSettings({ ...settings, youthChairName: e.target.value })} placeholder="Opsional" className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Bendahara Pemuda</label>
+                    <input type="text" value={settings.youthTreasurerName || ""} onChange={(e) => setSettings({ ...settings, youthTreasurerName: e.target.value })} placeholder="Opsional" className="w-full px-3 py-2 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)]" />
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>

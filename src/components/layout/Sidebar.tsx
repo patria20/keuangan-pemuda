@@ -27,6 +27,7 @@ import {
   Bot,
   Sheet,
   DatabaseBackup,
+  Activity,
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
@@ -62,6 +63,7 @@ const ITEM_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>>
   "y-telegram": Bot,
   "y-sheets": Sheet,
   "y-backup": DatabaseBackup,
+  "y-health": Activity,
   "y-settings": Settings,
 };
 
